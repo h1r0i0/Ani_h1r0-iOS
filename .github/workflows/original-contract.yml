@@ -1,0 +1,35 @@
+name: Original API contract
+on:
+  push:
+    branches: [chatgpt/original-port]
+    paths: ['scripts/inspect_contract.py','.github/workflows/original-contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect original network interface
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 90 --max-filesize 134217728 https://anixart-app.com/dl/anixart.apk -o "$tmp/original.apk"
+          echo "0116d39086b1cf6fa5362f0c14e655efda2103955c1f7c9d5e83099ea6209f66  $tmp/original.apk" | sha256sum -c -
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 180 --max-filesize 150000000 https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$tmp/jadx.zip"
+          echo "8280f3799c0273fe797a2bcd90258c943e451fd195f13d05400de5e6451d15ec  $tmp/jadx.zip" | sha256sum -c -
+          unzip -q "$tmp/jadx.zip" -d "$tmp/tool"
+          chmod +x "$tmp/tool/bin/jadx"
+          set +e
+          timeout 720 "$tmp/tool/bin/jadx" -j 2 --no-res -d "$tmp/recovered" "$tmp/original.apk" > "$tmp/jadx.log" 2>&1
+          rc=$?
+          set -e
+          echo "JADX exit: $rc"
+          python3 scripts/inspect_contract.py "$tmp/recovered" "$tmp/contract.json"
+          # Never publish the recovered implementation, raw contract file or logs.
