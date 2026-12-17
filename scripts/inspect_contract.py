@@ -36,3 +36,13 @@ print("FIRST_PARTY_HOST_CANDIDATES",json.dumps(dict(hosts),sort_keys=True))
 for r in result:
     if re.fullmatch(r'(?:auth/(?:signIn|signin|sign-in|login)|search(?:/[A-Za-z0-9_{}-]+)*|release/all/\{page\}|filter/\{page\})',r["route"]):
         print("CORE_CONTRACT",json.dumps(r,separators=(",",":")))
+
+# Cross-check public API documentation candidates against original bytecode strings.
+# Print booleans only, not a new host inventory.
+candidates=("api-s.anixsekai.com","api.anixsekai.com")
+matches=dict.fromkeys(candidates,0)
+for p in root.rglob("*.java"):
+    s=p.read_text(errors="replace")
+    for h in candidates:
+        matches[h]+=len(re.findall(r'https://'+re.escape(h)+r'(?=[/":\s]|$)',s))
+print("KNOWN_API_ORIGIN_EVIDENCE",json.dumps(matches,sort_keys=True))
