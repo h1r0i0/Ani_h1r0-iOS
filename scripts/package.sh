@@ -8,7 +8,7 @@ exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 test "$bundle" = "ru.h1r0.ani.personal"
 test -f "$app/$exe"
-lipo -verify_arch arm64 "$app/$exe"
+lipo "$app/$exe" -verify_arch arm64
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 stage="$(mktemp -d)"
