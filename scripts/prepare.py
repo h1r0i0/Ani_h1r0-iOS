@@ -20,4 +20,6 @@ from patch_session import apply
 apply(root)
 from patch_playback import apply as apply_playback
 apply_playback(root)
+from patch_feed import apply as apply_feed
+apply_feed(root)
 print("Pinned upstream:", actual)
