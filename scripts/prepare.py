@@ -16,4 +16,6 @@ data["CFBundleName"] = "Ani h1r0"
 data["UIDesignRequiresCompatibility"] = True
 with path.open("wb") as f:
     plistlib.dump(data, f, sort_keys=False)
+from patch_session import apply
+apply(root)
 print("Pinned upstream:", actual)

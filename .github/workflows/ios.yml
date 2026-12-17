@@ -1,7 +1,7 @@
 name: iOS baseline
 on:
   push:
-    branches: [main]
+    branches: [main, chatgpt/session-hardening]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,8 @@ jobs:
           lfs: true
       - name: Prepare app identity
         run: python3 scripts/prepare.py upstream
+      - name: Test patch preconditions
+        run: python3 -m unittest discover -s tests -v
       - name: Toolchain
         run: |
           xcodebuild -version
