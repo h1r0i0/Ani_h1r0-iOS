@@ -1,0 +1,40 @@
+name: Android reference inventory
+on:
+  push:
+    branches: [chatgpt/android-reference]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch and inspect official Android reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/anixart.apk"
+          trap 'rm -f "$apk"' EXIT
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 90 --max-filesize 134217728 'https://anixart-app.com/dl/anixart.apk' -o "$apk"
+          unzip -tq "$apk" >/dev/null
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          mkdir -p reference
+          sha256sum "$apk" | awk '{print $1}' > reference/APK_SHA256.txt
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          grep -E 'certificate SHA-256 digest:' "$RUNNER_TEMP/cert.txt" > reference/SIGNER_SHA256.txt
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|launchable-activity:|native-code:)' "$RUNNER_TEMP/badging.txt" > reference/MANIFEST_SUMMARY.txt
+          grep '^package:' reference/MANIFEST_SUMMARY.txt
+          cat reference/APK_SHA256.txt
+          echo 'Only metadata retained; original APK, code and resources are not uploaded.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-reference-metadata
+          path: reference/
+          if-no-files-found: error
+          retention-days: 7
