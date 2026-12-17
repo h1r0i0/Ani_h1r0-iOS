@@ -35,6 +35,13 @@ jobs:
           "$sdk/cmdline-tools/latest/bin/avdmanager" list avd
           ls -la "$ANDROID_AVD_HOME"
           "$sdk/emulator/emulator" -list-avds | grep -Fx anix_reference
+          python3 - "$ANDROID_AVD_HOME/anix_reference.avd/config.ini" <<'PY'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          values={"hw.lcd.width":"1170","hw.lcd.height":"2532","hw.lcd.density":"480","hw.ramSize":"4096","hw.gpu.enabled":"yes","hw.gpu.mode":"lavapipe"}
+          lines=[x for x in p.read_text().splitlines() if x.partition("=")[0].strip() not in values]
+          p.write_text("\n".join(lines+[k+"="+v for k,v in values.items()])+"\n")
+          PY
       - name: Launch reference without credentials
         shell: bash
         run: |
@@ -47,7 +54,7 @@ jobs:
           "$sdk/emulator/emulator" -accel-check
           "$sdk/emulator/emulator" -list-avds
           adb start-server
-          "$sdk/emulator/emulator" -avd anix_reference -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -avd anix_reference -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu lavapipe -feature -Vulkan > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
             code=$?
@@ -83,8 +90,8 @@ jobs:
             done
             return 1
           }
-          retry_adb shell wm size 1170x2532
-          retry_adb shell wm density 480
+          retry_adb shell wm size
+          retry_adb shell wm density
           retry_adb shell input keyevent 82
           retry_adb install -r "$RUNNER_TEMP/anixart.apk"
           retry_adb shell monkey -p com.swiftsoft.anixartd -c android.intent.category.LAUNCHER 1
