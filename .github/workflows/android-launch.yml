@@ -61,23 +61,33 @@ jobs:
             rm -f "$RUNNER_TEMP/anixart.apk" "$RUNNER_TEMP/window.xml"
           }
           trap cleanup EXIT
-          for i in $(seq 1 120); do
+          export ANDROID_SERIAL=emulator-5554
+          ready=0
+          for i in $(seq 1 150); do
             kill -0 "$pid" || { echo "Emulator exited before ADB"; exit 1; }
-            if adb -s emulator-5554 get-state 2>/dev/null | grep -qx device; then break; fi
+            state="$(adb get-state 2>/dev/null || true)"
+            boot="$(timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [[ "$state" == device && "$boot" == 1 ]] && timeout 8 adb shell cmd package list packages android >/dev/null 2>&1; then
+              sleep 5
+              if [[ "$(adb get-state 2>/dev/null || true)" == device ]]; then ready=1; break; fi
+            fi
+            if [[ "$state" == offline && $((i % 10)) == 0 ]]; then adb reconnect offline || true; fi
             sleep 3
           done
-          adb -s emulator-5554 get-state | grep -qx device
-          export ANDROID_SERIAL=emulator-5554
-          for i in $(seq 1 90); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == '1' ]]; then break; fi
-            sleep 2
-          done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = '1'
-          adb shell wm size 1170x2532
-          adb shell wm density 480
-          adb shell input keyevent 82
-          adb install "$RUNNER_TEMP/anixart.apk"
-          adb shell monkey -p com.swiftsoft.anixartd -c android.intent.category.LAUNCHER 1
+          test "$ready" = 1
+          retry_adb() {
+            for attempt in 1 2 3 4 5; do
+              if timeout 90 adb "$@"; then return 0; fi
+              adb reconnect offline || true
+              sleep 5
+            done
+            return 1
+          }
+          retry_adb shell wm size 1170x2532
+          retry_adb shell wm density 480
+          retry_adb shell input keyevent 82
+          retry_adb install -r "$RUNNER_TEMP/anixart.apk"
+          retry_adb shell monkey -p com.swiftsoft.anixartd -c android.intent.category.LAUNCHER 1
           sleep 12
           for i in 1 2 3; do
             if timeout 20 adb shell uiautomator dump /sdcard/anix-window.xml && adb pull /sdcard/anix-window.xml "$RUNNER_TEMP/window.xml"; then break; fi
@@ -99,6 +109,26 @@ jobs:
               json.dump({"version":"10.5","viewport_px":[1170,2532],"density_dpi":480,"authentication":"none","controls":nodes},f,ensure_ascii=False,indent=2)
           print("Visible app controls:",len(nodes))
           PY
+          # Sample actual screenshot palette; no image or resource bytes leave the runner.
+          retry_adb exec-out screencap -p > "$RUNNER_TEMP/auth.png"
+          python3 - "$RUNNER_TEMP/auth.png" <<'PY'
+          import sys,json,collections
+          from PIL import Image
+          img=Image.open(sys.argv[1]).convert("RGB")
+          controls=json.load(open("reference-ui/launch-controls.json"))["controls"]
+          regions={"background":(20,720,120,840)}
+          for c in controls:
+              if c["class"]=="android.widget.Button":
+                  import re
+                  x1,y1,x2,y2=map(int,re.findall(r'\d+',c["bounds"]))
+                  regions[c["text"]]=(x1+40,y1+30,x2-40,y2-30)
+          colors={}
+          for name,bounds in regions.items():
+              colors[name]=[{"rgb":"#%02x%02x%02x"%rgb,"count":n} for rgb,n in collections.Counter(img.crop(bounds).getdata()).most_common(5)]
+          print("AUTH_PALETTE",json.dumps(colors,ensure_ascii=False))
+          with open("reference-ui/auth-palette.json","w") as f: json.dump(colors,f,ensure_ascii=False)
+          PY
+          rm -f "$RUNNER_TEMP/auth.png"
           # Navigate via the observed original login button, without entering any data.
           point="$(python3 - <<'PY'
           import json,re
@@ -110,7 +140,7 @@ jobs:
           PY
           )"
           read -r x y <<< "$point"
-          adb shell input tap "$x" "$y"
+          retry_adb shell input tap "$x" "$y"
           sleep 4
           timeout 30 adb shell uiautomator dump /sdcard/anix-login.xml
           adb pull /sdcard/anix-login.xml "$RUNNER_TEMP/login.xml"
