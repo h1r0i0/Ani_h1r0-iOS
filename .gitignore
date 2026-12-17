@@ -1,0 +1,9 @@
+upstream/
+build/
+build_derived/
+Payload/
+*.ipa
+*.xcarchive
+*.mobileprovision
+*.p12
+.DS_Store

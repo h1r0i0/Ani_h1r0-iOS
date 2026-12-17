@@ -1,0 +1,56 @@
+name: iOS baseline
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-baseline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout pinned upstream
+        uses: actions/checkout@v4
+        with:
+          repository: AniSaturn/AniSaturn
+          ref: a5f157b5f19cb4412adb12df7983282e0d47484c
+          path: upstream
+          persist-credentials: false
+          lfs: true
+      - name: Prepare app identity
+        run: python3 scripts/prepare.py upstream
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          cmake --version || brew install cmake
+      - name: Configure
+        working-directory: upstream
+        run: |
+          cmake -G Xcode -B build -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_CXX_STANDARD=20 -DVER_SHORT=0.1.0 -DVER_BUILD="${{ github.run_number }}" -DBUNDLE_ID=ru.h1r0.ani.personal
+      - name: Compile device app
+        working-directory: upstream
+        run: |
+          xcodebuild -project build/AniSaturn.xcodeproj -scheme AniSaturn -configuration Release -sdk iphoneos -derivedDataPath build_derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO PRODUCT_BUNDLE_IDENTIFIER=ru.h1r0.ani.personal
+      - name: Package and verify
+        run: |
+          app="$(find upstream/build/Release-iphoneos -maxdepth 1 -type d -name '*.app' -print -quit)"
+          if [[ -z "$app" ]]; then
+            app="$(find upstream/build_derived/Build/Products/Release-iphoneos -maxdepth 1 -type d -name '*.app' -print -quit)"
+          fi
+          test -n "$app"
+          bash scripts/package.sh "$app" dist
+          cp upstream/LICENSE dist/UPSTREAM-LICENSE.txt
+          git -C upstream rev-parse HEAD > dist/UPSTREAM-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-h1r0-iOS
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
