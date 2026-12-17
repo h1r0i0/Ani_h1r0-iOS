@@ -14,12 +14,14 @@ public struct Endpoint: Sendable {
     public let query: [URLQueryItem]
     public let body: Data?
     public let contentType: String?
-    public init(_ method: Method, path: String, query: [URLQueryItem] = [], body: Data? = nil, contentType: String? = nil) {
+    public let apiVersion: String?
+    public init(_ method: Method, path: String, query: [URLQueryItem] = [], body: Data? = nil, contentType: String? = nil, apiVersion: String? = nil) {
         self.method = method
         self.path = path
         self.query = query
         self.body = body
         self.contentType = contentType
+        self.apiVersion = apiVersion
     }
 }
 
@@ -47,6 +49,7 @@ public struct RequestFactory: Sendable {
         request.httpBody = endpoint.body
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let contentType = endpoint.contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+        if let version = endpoint.apiVersion { request.setValue(version, forHTTPHeaderField: "Api-Version") }
         return request
     }
 }
