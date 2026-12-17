@@ -6,7 +6,22 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: native-platform-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  portable-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Swift toolchain
+        run: swift --version
+      - name: Test portable Swift code
+        working-directory: native
+        run: swift test
   test:
     runs-on: macos-latest
     timeout-minutes: 15
