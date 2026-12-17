@@ -18,4 +18,6 @@ with path.open("wb") as f:
     plistlib.dump(data, f, sort_keys=False)
 from patch_session import apply
 apply(root)
+from patch_playback import apply as apply_playback
+apply_playback(root)
 print("Pinned upstream:", actual)
