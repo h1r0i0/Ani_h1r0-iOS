@@ -21,3 +21,18 @@ print("ROUTE_COUNT",len(result))
 for r in result:
     if re.search(r'(^|/)(auth|login|search|release|profile|favorite|episode)(/|$)',r["route"],re.I) and not re.search(r'admin|token|secret|captcha|report|moder|delete|ban|edit|remove|change|password|recover|register|sign|upload|vote',r["route"],re.I):
         print("CONTRACT",json.dumps(r,separators=(",",":")))
+
+# Identify candidate first-party API origins only; never emit full URL paths, query values or embedded credentials.
+from urllib.parse import urlsplit
+hosts=collections.Counter()
+for p in root.rglob("*.java"):
+    s=p.read_text(errors="replace")
+    for url in re.findall(r'https://[A-Za-z0-9.-]+(?::[0-9]+)?',s):
+        h=urlsplit(url).hostname
+        if h and (h.startswith("anixart.") or ".anixart." in h or h.endswith(".anixart-app.com") or h=="anixart-app.com"):
+            hosts[h]+=1
+print("FIRST_PARTY_HOST_CANDIDATES",json.dumps(dict(hosts),sort_keys=True))
+# Exact user-facing routes for the next original implementation slice.
+for r in result:
+    if re.fullmatch(r'(?:auth/(?:signIn|signin|sign-in|login)|search(?:/[A-Za-z0-9_{}-]+)*|release/all/\{page\}|filter/\{page\})',r["route"]):
+        print("CORE_CONTRACT",json.dumps(r,separators=(",",":")))
