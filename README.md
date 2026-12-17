@@ -1,18 +1,11 @@
-# Ani h1r0 — iOS
+# Anixart — direct original Android to iOS port study
 
-Неофициальный личный клиент Anixart для iPhone. Цель: функциональная и визуальная совместимость с оригинальным Android-приложением, без редизайна. Сейчас — предварительная техническая сборка 0.1.0, не готовый порт.
+**Status: source access / incomplete recovery. No release 1.0 and no original-port IPA.**
 
-Основа: [AniSaturn](https://github.com/AniSaturn/AniSaturn) (форк AniAnglia), MIT, ревизия `a5f157b5f19cb4412adb12df7983282e0d47484c`. Сборка загружает зафиксированную ревизию, применяет собственный патч и создаёт неподписанный arm64 IPA. Оригинальный APK и закрытые ресурсы не входят в репозиторий. Не связано с разработчиками Anixart.
+This branch targets the original stable Android Anixart 10.5, not the earlier AniSaturn experiment. The previous files and branches are preserved for history only. Do not build or publish them as the requested product.
 
-## Сборка
-GitHub Actions → iOS baseline → последний успешный запуск → артефакт Ani-h1r0-iOS. Для установки IPA требуется подпись. Публичный CI не использует Apple ID, токены Anixart или сертификаты.
+- [Original architecture diagnostic](https://github.com/h1r0i0/Ani_h1r0-iOS/actions/runs/50178099495): 4 parser tests passed; DEX inventory completed; JADX generated 22,368 Java files but exited 1. No extracted code was published.
+- [Original Android launch](https://github.com/h1r0i0/Ani_h1r0-iOS/actions/runs/50176026348): guest authentication screen observed.
+- [Original port requirements](docs/ORIGINAL_PORT.md) and [release gate](https://github.com/h1r0i0/Ani_h1r0-iOS/issues/1).
 
-## Статус
-- [x] Зафиксирован upstream и лицензия.
-- [x] Подготовлена отдельная сборка и идентификатор.
-- [ ] Подтверждена сборка этого репозитория.
-- [ ] Проверено API, безопасность авторизации и воспроизведение на iPhone.
-- [ ] Сравнены экраны с оригинальным APK.
-- [ ] Достигнут визуальный и функциональный паритет.
-
-До аудита сетевой части не вводите учётные данные. Это экспериментальная сборка стороннего кода, не оригинальный Anixart.
+The next prerequisite is an appropriate original source project or privately accessible original APK for method-level recovery and migration. This public repository must not host original binaries, extracted proprietary code or resources, or credentials. The previous MIT license applies to the historical AniSaturn experiment and does not license the original Anixart app.
