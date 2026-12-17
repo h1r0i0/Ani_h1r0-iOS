@@ -1,0 +1,79 @@
+name: Android reference launch
+on:
+  push:
+    branches: [chatgpt/android-reference]
+    paths: ['.github/workflows/android-launch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download pinned official 10.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 90 --max-filesize 134217728 https://anixart-app.com/dl/anixart.apk -o "$RUNNER_TEMP/anixart.apk"
+          echo '0116d39086b1cf6fa5362f0c14e655efda2103955c1f7c9d5e83099ea6209f66  '"$RUNNER_TEMP/anixart.apk" | sha256sum -c -
+      - name: Set up emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          image='system-images;android-35;google_apis;x86_64'
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image" 'emulator' 'platform-tools'
+          printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name anix_reference --package "$image"
+      - name: Launch reference without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          mkdir -p reference-ui
+          "$sdk/emulator/emulator" -avd anix_reference -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'adb emu kill >/dev/null 2>&1 || true; kill "$pid" 2>/dev/null || true; rm -f "$RUNNER_TEMP/anixart.apk" "$RUNNER_TEMP/window.xml"' EXIT
+          timeout 180 adb wait-for-device
+          for i in $(seq 1 90); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == '1' ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = '1'
+          adb shell wm size 1170x2532
+          adb shell wm density 480
+          adb shell input keyevent 82
+          adb install "$RUNNER_TEMP/anixart.apk"
+          adb shell monkey -p com.swiftsoft.anixartd -c android.intent.category.LAUNCHER 1
+          sleep 12
+          for i in 1 2 3; do
+            if timeout 20 adb shell uiautomator dump /sdcard/anix-window.xml && adb pull /sdcard/anix-window.xml "$RUNNER_TEMP/window.xml"; then break; fi
+            sleep 3
+          done
+          test -s "$RUNNER_TEMP/window.xml"
+          python3 - "$RUNNER_TEMP/window.xml" <<'PY'
+          import sys,json,xml.etree.ElementTree as E
+          root=E.parse(sys.argv[1]).getroot()
+          package="com.swiftsoft.anixartd"
+          nodes=[]
+          for n in root.iter("node"):
+              a=n.attrib
+              if a.get("package")!=package: continue
+              if not(a.get("text") or a.get("content-desc") or a.get("clickable")=="true"): continue
+              nodes.append({k:a.get(k,"") for k in ("class","text","content-desc","bounds","clickable","enabled")})
+          if not nodes: raise SystemExit("No accessible app controls found")
+          with open("reference-ui/launch-controls.json","w",encoding="utf-8") as f:
+              json.dump({"version":"10.5","viewport_px":[1170,2532],"density_dpi":480,"authentication":"none","controls":nodes},f,ensure_ascii=False,indent=2)
+          print("Visible app controls:",len(nodes))
+          PY
+          echo 'No original APK, raw UI screenshot, or source resources are uploaded.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-reference-launch
+          path: reference-ui/
+          if-no-files-found: error
+          retention-days: 7
