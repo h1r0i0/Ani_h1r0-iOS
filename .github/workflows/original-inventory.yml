@@ -1,0 +1,60 @@
+name: Original APK architecture
+on:
+  push:
+    branches: [chatgpt/original-port]
+    paths: ['scripts/original_inventory.py', 'tests/test_original_inventory.py', '.github/workflows/original-inventory.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test metadata parser
+        run: python3 -m unittest discover -s tests -p test_original_inventory.py -v
+      - name: Inspect original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/anixart.apk"
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 90 --max-filesize 134217728 https://anixart-app.com/dl/anixart.apk -o "$apk"
+          python3 scripts/original_inventory.py "$apk" --sha256 0116d39086b1cf6fa5362f0c14e655efda2103955c1f7c9d5e83099ea6209f66 --out evidence/architecture.json
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' > evidence/platform.txt
+      - name: Local-only JADX decompilation feasibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp" "$RUNNER_TEMP/anixart.apk"' EXIT
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 --max-filesize 150000000 https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$temp/jadx.zip"
+          echo "8280f3799c0273fe797a2bcd90258c943e451fd195f13d05400de5e6451d15ec  $temp/jadx.zip" | sha256sum -c -
+          unzip -q "$temp/jadx.zip" -d "$temp/tool"
+          chmod +x "$temp/tool/bin/jadx"
+          "$temp/tool/bin/jadx" --version
+          set +e
+          timeout 720 "$temp/tool/bin/jadx" -j 2 --no-res -d "$temp/decompiled" "$RUNNER_TEMP/anixart.apk" > "$temp/jadx.log" 2>&1
+          rc=$?
+          set -e
+          python3 - "$temp/decompiled" "$rc" <<'PY'
+          import pathlib,sys,json
+          p=pathlib.Path(sys.argv[1])
+          files=list(p.rglob("*.java"))
+          summary={"jadx_exit_code":int(sys.argv[2]),"java_files_generated":len(files),"source_code_uploaded":False,"complete_source_recovery":False}
+          pathlib.Path("evidence/jadx-summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+          print(json.dumps(summary))
+          PY
+          # No decompiled code or raw log is published, even on errors.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-architecture-metadata
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 7
