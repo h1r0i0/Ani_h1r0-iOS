@@ -53,7 +53,7 @@ jobs:
           app="$(find upstream/build-sim -type d -name 'AniSaturn.app' -print -quit)"
           test -n "$app"
           xcrun simctl install "$device" "$app"
-          xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
           result="$(xcrun simctl launch "$device" ru.h1r0.ani.personal)"
           echo "$result"
           pid="${result##*: }"
