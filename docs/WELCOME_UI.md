@@ -1,0 +1,4 @@
+# Original welcome screen (native implementation)
+The view uses the original 10.5 Android hierarchy and logical geometry from run 50176026348, including all observed actions and original labels. It requires an explicitly supplied palette, original authorized logo, provider icons and real navigation callbacks. No replacement logo or invented H1R0 styling is embedded. Large text/narrow widths have a scrollable accessible fallback; the default geometry is based on the observed 390x844 reference. Icon placement and text appearance are not yet verified, and no source resources have been copied.
+
+The macOS / iOS SDK compiler must verify this view; Linux tests do not compile SwiftUI. Pixel comparison and functional provider navigation are pending. Original Android repeat capture failed due to emulator host SIGSEGV (50180389460); renderer was changed to current swiftshader with Vulkan disabled (d56eb3b). This is a native UI component, not a completed app or IPA.
