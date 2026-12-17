@@ -35,10 +35,13 @@ jobs:
           set -euo pipefail
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           mkdir -p reference-ui
+          export PATH="$sdk/platform-tools:$PATH"
+          test -x "$sdk/platform-tools/adb"
+          adb version
           "$sdk/emulator/emulator" -avd anix_reference -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           trap 'adb emu kill >/dev/null 2>&1 || true; kill "$pid" 2>/dev/null || true; rm -f "$RUNNER_TEMP/anixart.apk" "$RUNNER_TEMP/window.xml"' EXIT
-          timeout 180 adb wait-for-device
+          timeout 180 "$sdk/platform-tools/adb" wait-for-device
           for i in $(seq 1 90); do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == '1' ]]; then break; fi
             sleep 2
