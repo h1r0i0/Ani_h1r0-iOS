@@ -1,0 +1,22 @@
+name: Original port native platform
+on:
+  push:
+    branches: [chatgpt/original-port]
+    paths: ['native/**','.github/workflows/native-platform.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test native platform
+        working-directory: native
+        run: swift test
+      - name: Compile for iOS device
+        working-directory: native
+        run: xcodebuild -scheme AnixartPlatform -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build
