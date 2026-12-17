@@ -89,7 +89,6 @@ public struct OriginalWelcomeView: View {
                     .frame(width: w, height: fullHeight, alignment: .topLeading)
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .background(style.background.ignoresSafeArea())
     }
@@ -151,8 +150,8 @@ public struct OriginalWelcomeView: View {
 
     private var registrationButton: some View {
         Button(action: actions.registration) {
-            (Text("Нет профиля? ").foregroundStyle(style.foreground) +
-             Text("Регистрация").foregroundStyle(style.accent))
+            (Text("Нет профиля? ").foregroundColor(style.foreground) +
+             Text("Регистрация").foregroundColor(style.accent))
                 .font(style.registrationFont)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 44)
