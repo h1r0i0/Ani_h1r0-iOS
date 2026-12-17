@@ -38,10 +38,30 @@ jobs:
           export PATH="$sdk/platform-tools:$PATH"
           test -x "$sdk/platform-tools/adb"
           adb version
-          "$sdk/emulator/emulator" -avd anix_reference -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -accel-check
+          "$sdk/emulator/emulator" -list-avds
+          adb start-server
+          "$sdk/emulator/emulator" -avd anix_reference -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
-          trap 'adb emu kill >/dev/null 2>&1 || true; kill "$pid" 2>/dev/null || true; rm -f "$RUNNER_TEMP/anixart.apk" "$RUNNER_TEMP/window.xml"' EXIT
-          timeout 180 "$sdk/platform-tools/adb" wait-for-device
+          cleanup() {
+            code=$?
+            if [[ "$code" != 0 ]]; then
+              tail -n 100 "$RUNNER_TEMP/emulator.log" || true
+              adb devices -l || true
+              cp "$RUNNER_TEMP/emulator.log" reference-ui/emulator.log || true
+            fi
+            adb emu kill >/dev/null 2>&1 || true
+            kill "$pid" 2>/dev/null || true
+            rm -f "$RUNNER_TEMP/anixart.apk" "$RUNNER_TEMP/window.xml"
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$pid" || { echo "Emulator exited before ADB"; exit 1; }
+            if adb -s emulator-5554 get-state 2>/dev/null | grep -qx device; then break; fi
+            sleep 3
+          done
+          adb -s emulator-5554 get-state | grep -qx device
+          export ANDROID_SERIAL=emulator-5554
           for i in $(seq 1 90); do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == '1' ]]; then break; fi
             sleep 2
@@ -75,6 +95,7 @@ jobs:
           PY
           echo 'No original APK, raw UI screenshot, or source resources are uploaded.'
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: android-reference-launch
           path: reference-ui/
