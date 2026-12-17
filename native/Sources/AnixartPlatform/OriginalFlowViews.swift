@@ -39,6 +39,7 @@ public struct CatalogFlowView: View {
     private let service:CatalogService
     private let episodes:EpisodeService
     private let token:String
+    private let libraryMode:Bool
     @State private var tab:CatalogTab = .latest
     @State private var search=""
     @State private var active:CatalogQuery = .tab(.latest)
@@ -48,14 +49,22 @@ public struct CatalogFlowView: View {
     @State private var more=true
     @State private var failed=false
     @State private var revision=UUID()
-    public init(service:CatalogService,episodes:EpisodeService,token:String) {
-        self.service=service; self.episodes=episodes; self.token=token
-        _pager=State(initialValue:CatalogPager(query:.tab(.latest)) { query,page in
+    public init(service:CatalogService,episodes:EpisodeService,token:String,libraryMode:Bool=false) {
+        self.service=service; self.episodes=episodes; self.token=token; self.libraryMode=libraryMode
+        let initial:CatalogQuery=libraryMode ? .favorites(.include,1) : .tab(.latest)
+        _active=State(initialValue:initial)
+        _pager=State(initialValue:CatalogPager(query:initial) { query,page in
             try await service.page(query,index:page,token:token)
         })
     }
     public var body:some View {
         VStack(spacing:0) {
+            if libraryMode {
+                HStack {
+                    Button("Избранное") { search=""; change(.favorites(.include,1)) }.buttonStyle(.bordered)
+                    Button("История") { search=""; change(.history) }.buttonStyle(.bordered)
+                }.padding(.horizontal)
+            } else {
             ScrollView(.horizontal,showsIndicators:false) {
                 HStack {
                     ForEach(CatalogTab.allCases,id:\.self) { value in
@@ -63,6 +72,7 @@ public struct CatalogFlowView: View {
                             .buttonStyle(.bordered).tint(tab==value ? .red : .secondary)
                     }
                 }.padding(.horizontal)
+            }
             }
             List {
                 ForEach(items) { item in
@@ -77,11 +87,12 @@ public struct CatalogFlowView: View {
             }
             .refreshable { change(active) }
         }
-        .navigationTitle("Каталог")
+        .navigationTitle(libraryMode ? "Закладки" : "Каталог")
         .searchable(text:$search,prompt:"Поиск")
         .onSubmit(of:.search) {
             let query=search.trimmingCharacters(in:.whitespacesAndNewlines)
-            change(query.isEmpty ? .tab(tab) : .search(query,.title))
+            if libraryMode { change(query.isEmpty ? .history : .historySearch(query)) }
+            else { change(query.isEmpty ? .tab(tab) : .search(query,.title)) }
         }
         .task { if items.isEmpty && !busy { load() } }
     }
@@ -117,7 +128,7 @@ private struct ReleaseRow:View {
     var body:some View {
         HStack(alignment:.top,spacing:12) {
             AsyncImage(url:release.posterURL) { image in image.resizable().scaledToFill() }
-            placeholder: { Rectangle().fill(.secondary.opacity(0.15)) }
+            placeholder: { Rectangle().fill(Color.secondary.opacity(0.15)) }
                 .frame(width:66,height:92).clipped().accessibilityHidden(true)
             VStack(alignment:.leading,spacing:5) {
                 Text(release.title).font(.headline)
@@ -137,6 +148,9 @@ private struct ReleaseFlowView:View {
     @State private var types:[VoiceType]=[]
     @State private var failed=false
     @State private var loaded=false
+    init(release:AnimeRelease,catalog:CatalogService,episodes:EpisodeService,token:String) {
+        _release=State(initialValue:release); self.catalog=catalog; self.episodes=episodes; self.token=token
+    }
     var body:some View {
         List {
             ReleaseRow(release:release)
@@ -175,6 +189,9 @@ private struct SourceFlowView:View {
     @State private var sources:[EpisodeSource]=[]
     @State private var failed=false
     @State private var loaded=false
+    init(release:Int64,type:VoiceType,service:EpisodeService,token:String) {
+        self.release=release; self.type=type; self.service=service; self.token=token
+    }
     var body:some View {
         List {
             ForEach(sources) { source in
@@ -203,6 +220,9 @@ private struct EpisodeFlowView:View {
     @State private var failed=false
     @State private var loaded=false
     @State private var sort:EpisodeSort = .ascending
+    init(release:Int64,type:Int64,source:EpisodeSource,service:EpisodeService,token:String) {
+        self.release=release; self.type=type; self.source=source; self.service=service; self.token=token
+    }
     var body:some View {
         List {
             Picker("Порядок",selection:$sort) {
@@ -244,6 +264,9 @@ private struct EpisodePlaybackFlow:View {
     @State private var media:URL?
     @State private var failed=false
     @State private var loaded=false
+    init(release:Int64,source:Int64,episode:AnimeEpisode,service:EpisodeService) {
+        self.release=release; self.source=source; self.episode=episode; self.service=service
+    }
     var body:some View {
         Group {
             if let media { NativePlaybackView(url:media) }

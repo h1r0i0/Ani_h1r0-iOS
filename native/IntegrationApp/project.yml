@@ -1,0 +1,30 @@
+name: AnixartOriginalPort
+options:
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  AnixartPlatform:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  AnixartOriginalPort:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: AnixartPlatform
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.h1r0.anixart.original-port
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Anixart Port Test"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIDesignRequiresCompatibility: YES
+    scheme:
+      gatherCoverageData: false

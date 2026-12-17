@@ -1,0 +1,46 @@
+name: Original iOS integration app
+on:
+  push:
+    branches: [chatgpt/original-port]
+    paths: ['native/**','.github/workflows/original-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: original-integration-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unit tests
+        working-directory: native
+        run: swift test
+      - name: Generate native project
+        working-directory: native/IntegrationApp
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build unsigned iPhone app
+        working-directory: native/IntegrationApp
+        run: |
+          set -euo pipefail
+          xcodebuild -project AnixartOriginalPort.xcodeproj -scheme AnixartOriginalPort -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          app="$PWD/build/Build/Products/Release-iphoneos/AnixartOriginalPort.app"
+          test -d "$app"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
+          /usr/bin/lipo "$app/$exe" -verify_arch arm64
+          mkdir -p dist/Payload
+          ditto "$app" dist/Payload/AnixartOriginalPort.app
+          (cd dist && zip -qry Anixart-Original-Port-0.2.0-unsigned.ipa Payload && unzip -tq Anixart-Original-Port-0.2.0-unsigned.ipa && shasum -a 256 Anixart-Original-Port-0.2.0-unsigned.ipa > SHA256SUMS.txt)
+          rm -rf dist/Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Anixart-original-integration-unsigned
+          path: native/IntegrationApp/dist/
+          if-no-files-found: error
+          retention-days: 7

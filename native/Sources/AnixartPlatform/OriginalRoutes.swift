@@ -37,7 +37,7 @@ public enum OriginalRoutes {
     }
     public static func favorites(page pageIndex: Int, filterAnnounce: Bool, sort: Int, token: String) throws -> Endpoint {
         try Endpoint(.get, path: "favorite/all/\(page(pageIndex))", query: auth(token) + [
-            URLQueryItem(name: "filter_announce", value: filterAnnounce ? "true" : "false"),
+            URLQueryItem(name: "filter_announce", value: filterAnnounce ? "1" : "0"),
             URLQueryItem(name: "sort", value: String(sort))
         ])
     }

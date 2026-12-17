@@ -87,6 +87,7 @@ public enum CatalogQuery: Equatable, Sendable {
     case tab(CatalogTab)
     case search(String, CatalogSearchBy)
     case favorites(AnnounceFilter, Int)
+    case history
     case historySearch(String)
 }
 public enum CatalogRoutes {
@@ -123,6 +124,8 @@ public enum CatalogRoutes {
             guard (1...6).contains(sort) else { throw CatalogError.invalidSort }
             return Endpoint(.get,path:"favorite/all/\(page)",query:auth+[
                 URLQueryItem(name:"filter_announce",value:String(filter.rawValue)),URLQueryItem(name:"sort",value:String(sort))])
+        case .history:
+            return Endpoint(.get,path:"history/\(page)",query:auth)
         case .historySearch(let text):
             return Endpoint(.post,path:"search/history/\(page)",query:auth,
                 body:try JSONEncoder().encode(Search(query:text,searchBy:0)),contentType:"application/json")

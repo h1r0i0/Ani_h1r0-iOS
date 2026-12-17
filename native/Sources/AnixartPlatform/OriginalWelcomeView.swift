@@ -53,12 +53,12 @@ public struct OriginalWelcomeView: View {
         }
     }
     private let style: OriginalWelcomeStyle
-    private let logo: Image
+    private let logo: Image?
     private let providerIcon: (OriginalAuthLayout.Entry) -> Image?
     private let actions: Actions
     @Environment(\.dynamicTypeSize) private var textSize
 
-    public init(style: OriginalWelcomeStyle, logo: Image,
+    public init(style: OriginalWelcomeStyle, logo: Image?,
                 providerIcon: @escaping (OriginalAuthLayout.Entry) -> Image?,
                 actions: Actions) {
         self.style = style
@@ -105,9 +105,12 @@ public struct OriginalWelcomeView: View {
 
     private var logoButton: some View {
         Button(action: actions.logo) {
-            logo.resizable().scaledToFit()
+            if let logo { logo.resizable().scaledToFit() }
+            else { Color.clear.accessibilityHidden(true) }
         }
         .buttonStyle(.plain)
+        .disabled(logo == nil)
+        .accessibilityHidden(logo == nil)
         .accessibilityLabel("Anixart")
         .accessibilityIdentifier("original.welcome.logo")
     }
