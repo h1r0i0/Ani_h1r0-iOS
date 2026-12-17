@@ -28,7 +28,13 @@ jobs:
           test -n "$sdk"
           image='system-images;android-35;google_apis;x86_64'
           "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image" 'emulator' 'platform-tools'
-          printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name anix_reference --package "$image"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name anix_reference --package "$image" --path "$ANDROID_AVD_HOME/anix_reference.avd"
+          "$sdk/cmdline-tools/latest/bin/avdmanager" list avd
+          ls -la "$ANDROID_AVD_HOME"
+          "$sdk/emulator/emulator" -list-avds | grep -Fx anix_reference
       - name: Launch reference without credentials
         shell: bash
         run: |
