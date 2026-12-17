@@ -47,7 +47,7 @@ jobs:
           "$sdk/emulator/emulator" -accel-check
           "$sdk/emulator/emulator" -list-avds
           adb start-server
-          "$sdk/emulator/emulator" -avd anix_reference -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -avd anix_reference -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
             code=$?
